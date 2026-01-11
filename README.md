@@ -1,69 +1,83 @@
-# HTTP REQUEST SMUGGLING VULNERABILITY SCANNER
+# Smuggler2020 🔍
 
-Work in progress tool to detect HTTP REQUEST SMUGGLING vulnerabilities.
-It is based on the work of [PortSwigger](https://portswigger.net/web-security/request-smuggling) and [James Kettle](https://twitter.com/jameskettle).
+Outil de détection automatisée des vulnérabilités HTTP Request Smuggling.
 
-<img width="833" height="401" alt="Capture d’écran 2025-08-07 à 14 14 24" src="https://github.com/user-attachments/assets/54dd4e4a-3bdb-4968-aa08-e3f0740650c5" />
+## Description
 
-### PORTSWIGGER LABS TEST
+Smuggler2020 est un scanner de sécurité qui détecte plusieurs types de vulnérabilités HTTP Request Smuggling :
+- **CL.TE** : Content-Length vs Transfer-Encoding
+- **TE.CL** : Transfer-Encoding vs Content-Length  
+- **CL0** : Content-Length zéro
+- **0CL** : Zéro Content-Length
 
-✅ HTTP request smuggling, confirming a CL.TE vulnerability via differential responses
+L'outil teste également si la méthode TRACE est activée sur le serveur cible.
 
-✅ HTTP request smuggling, confirming a TE.CL vulnerability via differential responses
+## Installation
+```bash
+pip install requests tqdm
+```
 
-✅ Exploiting HTTP request smuggling to bypass front-end security controls, CL.TE vulnerability
-—> detects CL.TE but no exploit implemented
+## Usage
 
-✅ Exploiting HTTP request smuggling to bypass front-end security controls, TE.CL vulnerability
-—> detects TE.CL but no exploit implemented 
+### Scan d'un seul hôte
+```bash
+# Tester toutes les vulnérabilités
+python smuggler2020.py -u example.com --all
 
-✅ Exploiting HTTP request smuggling to reveal front-end request rewriting
-—> detects CL.TE but no exploit implemented
+# Tester une vulnérabilité spécifique
+python smuggler2020.py -u example.com --clte
+python smuggler2020.py -u example.com --tecl
+python smuggler2020.py -u example.com --CL0
+python smuggler2020.py -u example.com --_0CL
 
-✅ Exploiting HTTP request smuggling to capture other users' requests
-—> detects CL.TE but no exploit implemented
+# Avec un endpoint spécifique
+python smuggler2020.py -u example.com/api/endpoint --all
+```
 
-✅ Exploiting HTTP request smuggling to deliver reflected XSS
-—> detects CL.TE but no exploit implemented
+### Scan de plusieurs hôtes
+```bash
+# À partir d'un fichier texte (un hôte par ligne)
+python smuggler2020.py -l hosts.txt --all
+```
 
-⚠️ Response queue poisoning via H2.TE request smuggling
--> NOT IMPLEMENTED
+### Options avancées
+```bash
+# Changer le User-Agent
+python smuggler2020.py -u example.com --all -A "Custom-Agent/1.0"
 
-⚠️ H2.CL request smuggling
--> NOT IMPLEMENTED
+# Changer la méthode HTTP (défaut: POST)
+python smuggler2020.py -u example.com --all -method GET
 
-⚠️ HTTP/2 request smuggling via CRLF injection
--> NOT IMPLEMENTED
+# Mode verbose (affiche tous les tests)
+python smuggler2020.py -u example.com --all -verbose
+```
 
-⚠️ HTTP/2 request splitting via CRLF injection
--> NOT IMPLEMENTED
+## Fonctionnalités
 
-✅ CL.0 request smuggling
--> detects CL.0 if good enpoint is given in args
+- ✅ Détection automatique de 4 types de vulnérabilités Request Smuggling
+- ✅ Test de multiples variations de headers HTTP
+- ✅ Vérification de la méthode TRACE
+- ✅ Sanity checks automatiques
+- ✅ Logs détaillés dans `logs/smuggler2020_YYYY-MM-DD.log`
+- ✅ Scan en masse avec barre de progression
+- ✅ Timeout automatique (5 min par hôte en mode liste)
+- ✅ Génération de payloads prêts pour Burp Suite
 
-✅ HTTP request smuggling, basic CL.TE vulnerability
+## Format du fichier de liste
+```
+example.com
+test.com/api
+vulnerable-site.net
+```
 
-✅ HTTP request smuggling, basic TE.CL vulnerability
+## Logs
 
-✅ HTTP request smuggling, obfuscating the TE header
-—> detects TE.TE but no exploit implemented
+Les résultats sont automatiquement sauvegardés dans `logs/smuggler2020_YYYY-MM-DD.log`.
 
-### TODO
+En mode normal, seules les vulnérabilités détectées sont affichées et loguées.
+En mode verbose (`-verbose`), tous les tests sont enregistrés.
 
-Add a flag to decide if we want the attack in the attack requests to be send in the same connection or separate ones.
+## Avertissement
 
-Add a flag to spam test requests during 30s
+⚠️ Cet outil est destiné à des tests de sécurité autorisés uniquement. L'utilisation sur des systèmes sans permission est illégale.
 
-Add a flag to test with all methods
-
-Add HTTP2 support
-
-Add TE0
-
-Add an interesting endpoint scraper for CL0
-
-Add the ability to add a header like `proxyconnection: gouguagaga`
-
-Add new versions of advanced vulnerabilities presented by portswigger in august 2025
-
- 
