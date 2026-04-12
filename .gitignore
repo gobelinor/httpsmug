@@ -1,3 +1,5 @@
 /logs*
 *test*
 *lab*
+*.swp
+*TODO*

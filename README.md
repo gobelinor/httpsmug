@@ -1,16 +1,23 @@
-# Smuggler2020 🔍
+# Smuggler2020
 
-Outil de détection automatisée des vulnérabilités HTTP Request Smuggling.
+Automated HTTP Request Smuggling vulnerability scanner.
 
-## Description
+Based on the work of [PortSwigger](https://portswigger.net/web-security/request-smuggling) and [James Kettle](https://twitter.com/jameskettle) (HTTP/1.1 Must Die, 2025).
 
-Smuggler2020 est un scanner de sécurité qui détecte plusieurs types de vulnérabilités HTTP Request Smuggling :
-- **CL.TE** : Content-Length vs Transfer-Encoding
-- **TE.CL** : Transfer-Encoding vs Content-Length  
-- **CL0** : Content-Length zéro
-- **0CL** : Zéro Content-Length
+## Detections
 
-L'outil teste également si la méthode TRACE est activée sur le serveur cible.
+| Type | Flag | Mechanism |
+|------|------|-----------|
+| CL.TE | `--clte` | Frontend uses Content-Length, backend uses Transfer-Encoding |
+| TE.CL | `--tecl` | Frontend uses Transfer-Encoding, backend uses Content-Length |
+| CL.0 | `--CL0` | Frontend uses Content-Length, backend ignores body |
+| 0.CL | `--_0CL` | Frontend ignores Content-Length, backend reads it |
+| Expect | `--expect` | Frontend drops body on `Expect: 100-continue` (CVE-2025-32094) |
+| TE.0 | `--te0` | Frontend processes TE, backend ignores body entirely |
+
+Each detection iterates over multiple header obfuscation variants (TE, CL, or Expect header mutations). By default 11 TE and 9 CL mutations are tested. Use `--exhaustive` for the extended set (37 TE, 21 CL) which adds defparam-style mutations: underscore/space in header name, comma-separated values, quoted values, control characters, accented chars, etc.
+
+TRACE method is also checked.
 
 ## Installation
 ```bash
@@ -19,65 +26,98 @@ pip install requests tqdm
 
 ## Usage
 
-### Scan d'un seul hôte
+### Scan
 ```bash
-# Tester toutes les vulnérabilités
+# All detections
 python smuggler2020.py -u example.com --all
 
-# Tester une vulnérabilité spécifique
+# Specific detection
 python smuggler2020.py -u example.com --clte
-python smuggler2020.py -u example.com --tecl
-python smuggler2020.py -u example.com --CL0
-python smuggler2020.py -u example.com --_0CL
+python smuggler2020.py -u example.com --expect
+python smuggler2020.py -u example.com --te0
 
-# Avec un endpoint spécifique
-python smuggler2020.py -u example.com/api/endpoint --all
-```
+# With endpoint (required for CL.0 and 0.CL)
+python smuggler2020.py -u example.com/resources/images/blog.svg --CL0
 
-### Scan de plusieurs hôtes
-```bash
-# À partir d'un fichier texte (un hôte par ligne)
+# Batch scan from file
 python smuggler2020.py -l hosts.txt --all
 ```
 
-### Options avancées
+### Timing-dependent desyncs
+Some vulnerabilities (0.CL, CL.0) require multiple attempts due to backend connection pooling timing.
 ```bash
-# Changer le User-Agent
-python smuggler2020.py -u example.com --all -A "Custom-Agent/1.0"
-
-# Changer la méthode HTTP (défaut: POST)
-python smuggler2020.py -u example.com --all -method GET
-
-# Mode verbose (affiche tous les tests)
-python smuggler2020.py -u example.com --all -verbose
+# Repeat each test 50 times
+python smuggler2020.py -u target.com --_0CL --spam 50
+python smuggler2020.py -u target.com --all --spam 30
 ```
 
-## Fonctionnalités
+### Lab validation
+Test against PortSwigger labs or Docker test labs.
+```bash
+# List available lab types
+python smuggler2020.py --testlab list
 
-- ✅ Détection automatique de 4 types de vulnérabilités Request Smuggling
-- ✅ Test de multiples variations de headers HTTP
-- ✅ Vérification de la méthode TRACE
-- ✅ Sanity checks automatiques
-- ✅ Logs détaillés dans `logs/smuggler2020_YYYY-MM-DD.log`
-- ✅ Scan en masse avec barre de progression
-- ✅ Timeout automatique (5 min par hôte en mode liste)
-- ✅ Génération de payloads prêts pour Burp Suite
+# Validate against a PortSwigger lab
+python smuggler2020.py --testlab clte -u https://LABID.web-security-academy.net
 
-## Format du fichier de liste
+# Validate against Docker lab (plain HTTP)
+python smuggler2020.py --testlab te0 --http --port 9004 -u localhost
 ```
-example.com
-test.com/api
-vulnerable-site.net
+
+### Extended mutations
+```bash
+# Extended TE/CL header mutation set (37 TE + 21 CL variations)
+python smuggler2020.py -u target.com --all --exhaustive
+
+# Chunk extension variations (exotic terminal chunks: 0;ext, 0 , 00, etc.)
+python smuggler2020.py -u target.com --all --chunk-ext
+
+# Both
+python smuggler2020.py -u target.com --all --exhaustive --chunk-ext
 ```
+
+### Options
+```bash
+-u, --url         Target host (with optional /endpoint)
+-l, --list        File with hosts to scan (one per line)
+-A, --user-agent  Custom User-Agent
+-method           HTTP method (default: POST)
+-verbose          Show all tests, not just findings
+--http            Use plain HTTP instead of HTTPS
+--port N          Custom port (default: 443 HTTPS, 80 HTTP)
+--spam N          Repeat each test N times
+--exhaustive      Extended TE/CL header mutation set
+--chunk-ext       Chunk extension variations on terminal chunks
+--testlab TYPE    Lab validation mode
+--all             Run all detections
+```
+
+## Docker test labs
+
+Reproducible test environments in `tests/`.
+
+```bash
+cd tests/
+docker compose up -d --build
+python run_tests.py              # run all tests
+python run_tests.py clte te0     # run specific tests
+docker compose down
+```
+
+| Lab | Port | Proxy | Backend | Type |
+|-----|------|-------|---------|------|
+| CL.TE | 9001 | custom (CL) | custom (TE) | positive |
+| TE.CL | 9002 | custom (TE) | custom (CL) | positive |
+| Expect | 9003 | custom (expect) | custom (CL) | positive |
+| TE.0 | 9004 | custom (te_dechunk) | custom (none) | positive |
+| Chunk-ext | 9005 | custom (CL) | custom (te_strict) | positive |
+| Expect-Traefik | 9010 | Traefik v2.2 | Gunicorn/Flask | negative (no false positive) |
+| Expect-nginx | 9011 | nginx 1.25 | Gunicorn/Flask | negative (no false positive) |
 
 ## Logs
 
-Les résultats sont automatiquement sauvegardés dans `logs/smuggler2020_YYYY-MM-DD.log`.
+Results saved to `logs/smuggler2000_YYYY-MM-DD.log`. In normal mode only findings are logged. In verbose mode all tests are recorded.
 
-En mode normal, seules les vulnérabilités détectées sont affichées et loguées.
-En mode verbose (`-verbose`), tous les tests sont enregistrés.
+## Warning
 
-## Avertissement
-
-⚠️ Cet outil est destiné à des tests de sécurité autorisés uniquement. L'utilisation sur des systèmes sans permission est illégale.
-
+This tool is intended for authorized security testing only. Unauthorized use on systems without permission is illegal.
