@@ -773,7 +773,7 @@ def parse_args():
     parser.add_argument("--testlab", help="Lab validation mode (clte, tecl, tete, cl0, 0cl, expect, or 'list')")
     parser.add_argument("-l","--list", help="List txt file of hosts to test")
     parser.add_argument("-A", "--user-agent", default=DEFAULT_UA, help="User-Agent to use")
-    parser.add_argument("-method", default=DEFAULT_METHOD, help="HTTP method to use")
+    parser.add_argument("--method", default=DEFAULT_METHOD, help="HTTP method to use")
     parser.add_argument("--silent", help="Silent mode (only show findings and status)", action="store_true")
     parser.add_argument("--http", help="Use plain HTTP instead of HTTPS", action="store_true")
     parser.add_argument("--port", type=int, help="Target port (default: 443 for HTTPS, 80 for HTTP)")

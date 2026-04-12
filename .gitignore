@@ -1,5 +1,6 @@
-/logs*
-*test*
-*lab*
+logs/
 *.swp
-*TODO*
+smugvenv/
+.env
+__pycache__/
+TODO.md

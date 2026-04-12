@@ -81,8 +81,8 @@ python smuggler2020.py -u target.com --all --exhaustive --chunk-ext
 -u, --url         Target host (with optional /endpoint)
 -l, --list        File with hosts to scan (one per line)
 -A, --user-agent  Custom User-Agent
--method           HTTP method (default: POST)
--verbose          Show all tests, not just findings
+--method          HTTP method (default: POST)
+--silent          Silent mode (only show findings and status)
 --http            Use plain HTTP instead of HTTPS
 --port N          Custom port (default: 443 HTTPS, 80 HTTP)
 --spam N          Repeat each test N times
@@ -106,17 +106,17 @@ docker compose down
 
 | Lab | Port | Proxy | Backend | Type |
 |-----|------|-------|---------|------|
-| CL.TE | 9001 | custom (CL) | custom (TE) | positive |
-| TE.CL | 9002 | custom (TE) | custom (CL) | positive |
-| Expect | 9003 | custom (expect) | custom (CL) | positive |
-| TE.0 | 9004 | custom (te_dechunk) | custom (none) | positive |
-| Chunk-ext | 9005 | custom (CL) | custom (te_strict) | positive |
-| Expect-Traefik | 9010 | Traefik v2.2 | Gunicorn/Flask | negative (no false positive) |
-| Expect-nginx | 9011 | nginx 1.25 | Gunicorn/Flask | negative (no false positive) |
+| Lab | Port | Proxy mode | Backend mode |
+|-----|------|------------|--------------|
+| CL.TE | 9001 | cl | te |
+| TE.CL | 9002 | te | cl |
+| Expect | 9003 | expect | cl |
+| TE.0 | 9004 | te_dechunk | none |
+| Chunk-ext | 9005 | cl | te_strict |
 
 ## Logs
 
-Results saved to `logs/smuggler2000_YYYY-MM-DD.log`. In normal mode only findings are logged. In verbose mode all tests are recorded.
+Results saved to `logs/smuggler2000_YYYY-MM-DD.log`. By default all tests are logged. In `--silent` mode only findings and status are recorded.
 
 ## Warning
 

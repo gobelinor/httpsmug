@@ -1,0 +1,76 @@
+services:
+
+  # =============================================
+  # CL.TE lab — proxy uses CL, backend uses TE
+  # Port 9001
+  # =============================================
+  clte-proxy:
+    build: .
+    command: python -u proxy.py --mode cl --backend clte-backend:8080
+    ports:
+      - "9001:8080"
+    depends_on:
+      - clte-backend
+  clte-backend:
+    build: .
+    command: python -u backend.py --mode te
+
+  # =============================================
+  # TE.CL lab — proxy uses TE, backend uses CL
+  # Port 9002
+  # =============================================
+  tecl-proxy:
+    build: .
+    command: python -u proxy.py --mode te --backend tecl-backend:8080
+    ports:
+      - "9002:8080"
+    depends_on:
+      - tecl-backend
+  tecl-backend:
+    build: .
+    command: python -u backend.py --mode cl
+
+  # =============================================
+  # Expect desync lab — proxy drops body on Expect header
+  # Port 9003
+  # =============================================
+  expect-proxy:
+    build: .
+    command: python -u proxy.py --mode expect --backend expect-backend:8080
+    ports:
+      - "9003:8080"
+    depends_on:
+      - expect-backend
+  expect-backend:
+    build: .
+    command: python -u backend.py --mode cl
+
+  # =============================================
+  # TE.0 lab — proxy dechunks TE, backend ignores body
+  # Port 9004
+  # =============================================
+  te0-proxy:
+    build: .
+    command: python -u proxy.py --mode te_dechunk --backend te0-backend:8080
+    ports:
+      - "9004:8080"
+    depends_on:
+      - te0-backend
+  te0-backend:
+    build: .
+    command: python -u backend.py --mode none
+
+  # =============================================
+  # Chunk-ext CL.TE lab — backend rejects chunk extensions
+  # Port 9005
+  # =============================================
+  chunkext-proxy:
+    build: .
+    command: python -u proxy.py --mode cl --backend chunkext-backend:8080
+    ports:
+      - "9005:8080"
+    depends_on:
+      - chunkext-backend
+  chunkext-backend:
+    build: .
+    command: python -u backend.py --mode te_strict
