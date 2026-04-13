@@ -1,6 +1,6 @@
-# Smuggler2020
+# httpsmug
 
-Automated HTTP Request Smuggling vulnerability scanner.
+HTTP Request Smuggling vulnerability scanner.
 
 Based on the work of [PortSwigger](https://portswigger.net/web-security/request-smuggling) and [James Kettle](https://twitter.com/jameskettle) (HTTP/1.1 Must Die, 2025).
 
@@ -29,51 +29,51 @@ pip install requests tqdm
 ### Scan
 ```bash
 # All detections
-python smuggler2020.py -u example.com --all
+python httpsmug.py -u example.com --all
 
 # Specific detection
-python smuggler2020.py -u example.com --clte
-python smuggler2020.py -u example.com --expect
-python smuggler2020.py -u example.com --te0
+python httpsmug.py -u example.com --clte
+python httpsmug.py -u example.com --expect
+python httpsmug.py -u example.com --te0
 
 # With endpoint (required for CL.0 and 0.CL)
-python smuggler2020.py -u example.com/resources/images/blog.svg --CL0
+python httpsmug.py -u example.com/resources/images/blog.svg --CL0
 
 # Batch scan from file
-python smuggler2020.py -l hosts.txt --all
+python httpsmug.py -l hosts.txt --all
 ```
 
 ### Timing-dependent desyncs
 Some vulnerabilities (0.CL, CL.0) require multiple attempts due to backend connection pooling timing.
 ```bash
 # Repeat each test 50 times
-python smuggler2020.py -u target.com --_0CL --spam 50
-python smuggler2020.py -u target.com --all --spam 30
+python httpsmug.py -u target.com --_0CL --spam 50
+python httpsmug.py -u target.com --all --spam 30
 ```
 
 ### Lab validation
 Test against PortSwigger labs or Docker test labs.
 ```bash
 # List available lab types
-python smuggler2020.py --testlab list
+python httpsmug.py --testlab list
 
 # Validate against a PortSwigger lab
-python smuggler2020.py --testlab clte -u https://LABID.web-security-academy.net
+python httpsmug.py --testlab clte -u https://LABID.web-security-academy.net
 
 # Validate against Docker lab (plain HTTP)
-python smuggler2020.py --testlab te0 --http --port 9004 -u localhost
+python httpsmug.py --testlab te0 --http --port 9004 -u localhost
 ```
 
 ### Extended mutations
 ```bash
 # Extended TE/CL header mutation set (37 TE + 21 CL variations)
-python smuggler2020.py -u target.com --all --exhaustive
+python httpsmug.py -u target.com --all --exhaustive
 
 # Chunk extension variations (exotic terminal chunks: 0;ext, 0 , 00, etc.)
-python smuggler2020.py -u target.com --all --chunk-ext
+python httpsmug.py -u target.com --all --chunk-ext
 
 # Both
-python smuggler2020.py -u target.com --all --exhaustive --chunk-ext
+python httpsmug.py -u target.com --all --exhaustive --chunk-ext
 ```
 
 ### Options
@@ -106,8 +106,6 @@ python run_tests.py clte te0     # run specific tests
 docker compose down
 ```
 
-| Lab | Port | Proxy | Backend | Type |
-|-----|------|-------|---------|------|
 | Lab | Port | Proxy mode | Backend mode |
 |-----|------|------------|--------------|
 | CL.TE | 9001 | cl | te |
@@ -118,7 +116,7 @@ docker compose down
 
 ## Logs
 
-Results saved to `logs/smuggler2000_YYYY-MM-DD.log`. By default all tests are logged. In `--silent` mode only findings and status are recorded.
+Results saved to `logs/httpsmug_YYYY-MM-DD.log`. By default all tests are logged. In `--silent` mode only findings and status are recorded.
 
 ## Warning
 

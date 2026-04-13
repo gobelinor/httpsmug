@@ -583,17 +583,13 @@ def host_or_endpoint(host):
 
 # print banner
 def print_banner():
-    banner = r"""
-  ██████  ███▄ ▄███▓ █    ██   ▄████   ▄████  ██▓    ▓█████  ██▀███  
-▒██    ▒ ▓██▒▀█▀ ██▒ ██  ▓██▒ ██▒ ▀█▒ ██▒ ▀█▒▓██▒    ▓█   ▀ ▓██ ▒ ██▒
-░ ▓██▄   ▓██    ▓██░▓██  ▒██░▒██░▄▄▄░▒██░▄▄▄░▒██░    ▒███   ▓██ ░▄█ ▒
-  ▒   ██▒▒██    ▒██ ▓▓█  ░██░░▓█  ██▓░▓█  ██▓▒██░    ▒▓█  ▄ ▒██▀▀█▄  
-▒██████▒▒▒██▒   ░██▒▒▒█████▓ ░▒▓███▀▒░▒▓███▀▒░██████▒░▒████▒░██▓ ▒██▒
-▒ ▒▓▒ ▒ ░░ ▒░   ░  ░░▒▓▒ ▒ ▒  ░▒   ▒  ░▒   ▒ ░ ▒░▓  ░░░ ▒░ ░░ ▒▓ ░▒▓░
-░ ░▒  ░ ░░  ░      ░░░▒░ ░ ░   ░   ░   ░   ░ ░ ░ ▒  ░ ░ ░  ░  ░▒ ░ ▒░
-░  ░  ░  ░      ░    ░░░ ░ ░ ░ ░   ░ ░ ░   ░   ░ ░      ░     ░░   ░ 
-      ░         ░      ░           ░       ░     ░  ░   ░  ░   ░     
-"""
+    banner = (
+        "   __   __  __                          \n"
+        "  / /  / /_/ /____  ___ __ _  __ _____ _\n"
+        " / _ \\/ __/ __/ _ \\(_-</  ' \\/ // / _ `/\n"
+        "/_//_/\\__/\\__/ .__/___/_/_/_/\\_,_/\\_, / \n"
+        "            /_/                  /___/  \n"
+    )
     print(banner)
 
 # Helper to remove ANSI codes (for logs)
@@ -671,12 +667,12 @@ def print_and_save_to_file(*args):
     colored_text = ' '.join([str(arg) for arg in args])
     if not silent:
         print(colored_text)
-        with open(f"logs/smuggler2000_{date}.log", "a") as f:
+        with open(f"logs/httpsmug_{date}.log", "a") as f:
             f.write(raw_text + "\n")
     else:
         if args and isinstance(args[0], str) and ("[!]" in args[0] or "[>]" in args[0]):
             print(colored_text)
-            with open(f"logs/smuggler2000_{date}.log", "a") as f:
+            with open(f"logs/httpsmug_{date}.log", "a") as f:
                 f.write(raw_text + "\n")
 
 # --- LAB VALIDATION ---
@@ -768,8 +764,8 @@ def print_lab_list():
         print(f"  {BLUE}{name:6s}{RESET}  {lab['desc']}{endpoint_note}")
         for ps in lab["portswigger"]:
             print(f"           portswigger: {ps}")
-    print(f"\n{GREEN}[>]{RESET} Usage: python smuggler2020.py --testlab <type> -u <lab-url>")
-    print(f"{GREEN}[>]{RESET} Example: python smuggler2020.py --testlab clte -u https://LABID.web-security-academy.net\n")
+    print(f"\n{GREEN}[>]{RESET} Usage: python httpsmug.py --testlab <type> -u <lab-url>")
+    print(f"{GREEN}[>]{RESET} Example: python httpsmug.py --testlab clte -u https://LABID.web-security-academy.net\n")
 
 def print_lab_results(results, lab_type):
     """Print PASS/FAIL banner for lab validation."""
@@ -791,7 +787,7 @@ def print_lab_results(results, lab_type):
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="SMUGGLER - HTTP Request Smuggling tool\nAuthor: gobelinor"
+        description="httpsmug - HTTP Request Smuggling scanner\nAuthor: gobelinor"
     )
     parser.add_argument("-u", "--url", dest="url", help="Host to test")
     parser.add_argument("--clte", help="Detect CL.TE", action="store_true")

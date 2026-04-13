@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Test runner for smuggling labs.
-Starts Docker labs, runs smuggler2020.py against each, reports PASS/FAIL.
+Starts Docker labs, runs httpsmug.py against each, reports PASS/FAIL.
 
 Usage:
     cd tests/
@@ -22,7 +22,7 @@ GREEN = "\033[92m"
 BLUE = "\033[94m"
 RESET = "\033[0m"
 
-SMUGGLER = os.path.join(os.path.dirname(__file__), "..", "smuggler2020.py")
+SMUGGLER = os.path.join(os.path.dirname(__file__), "..", "httpsmug.py")
 
 LABS = {
     "clte": {
@@ -84,7 +84,7 @@ def check_docker_running():
 
 
 def run_smuggler_test(lab_name, lab_config):
-    """Run smuggler2020.py against a lab and return True if it detected the vulnerability."""
+    """Run httpsmug.py against a lab and return True if it detected the vulnerability."""
     port = lab_config["port"]
 
     # Wait for lab to be ready
@@ -92,7 +92,7 @@ def run_smuggler_test(lab_name, lab_config):
         print(f"  {RED}SKIP{RESET} — port {port} not reachable (is docker compose up?)")
         return None
 
-    # Run smuggler2020.py
+    # Run httpsmug.py
     cmd = [
         sys.executable, SMUGGLER,
         "--http", "--port", str(port),
@@ -122,7 +122,7 @@ def run_smuggler_test(lab_name, lab_config):
 def raw_socket_test(lab_name, port):
     """
     Direct raw socket test to verify the lab itself is vulnerable,
-    independent of smuggler2020.py.
+    independent of httpsmug.py.
     """
     if lab_name == "clte":
         # CL.TE: send smuggling request, then check if next request gets 404
@@ -399,7 +399,7 @@ def main():
         targets = list(LABS.keys())
 
     print(f"\n{'='*55}")
-    print(f"  SMUGGLER2020 LAB TEST SUITE")
+    print(f"  HTTPSMUG LAB TEST SUITE")
     print(f"{'='*55}")
 
     if not check_docker_running():
@@ -416,7 +416,7 @@ def main():
 
         if is_negative:
             # Negative test: real proxy, should NOT be vulnerable
-            print(f"  Running smuggler2020.py...", end=" ", flush=True)
+            print(f"  Running httpsmug.py...", end=" ", flush=True)
             detected = run_smuggler_test(lab_name, lab)
             if detected is None:
                 results[lab_name] = None
@@ -437,8 +437,8 @@ def main():
                 results[lab_name] = False
                 continue
 
-            # Test smuggler2020.py detection
-            print(f"  Running smuggler2020.py...", end=" ", flush=True)
+            # Test httpsmug.py detection
+            print(f"  Running httpsmug.py...", end=" ", flush=True)
             results[lab_name] = run_smuggler_test(lab_name, lab)
 
     # Summary
