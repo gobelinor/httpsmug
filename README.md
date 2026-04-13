@@ -82,10 +82,13 @@ python smuggler2020.py -u target.com --all --exhaustive --chunk-ext
 -l, --list        File with hosts to scan (one per line)
 -A, --user-agent  Custom User-Agent
 --method          HTTP method (default: POST)
+--all-methods     Test with all HTTP methods (POST, GET, OPTIONS, PUT, DELETE, PATCH)
 --silent          Silent mode (only show findings and status)
 --http            Use plain HTTP instead of HTTPS
 --port N          Custom port (default: 443 HTTPS, 80 HTTP)
---spam N          Repeat each test N times
+--spam N          Repeat each test N times per variation
+--timeout N       Socket timeout in seconds (default: 5)
+--header 'N: V'   Add custom header to all requests (repeatable)
 --exhaustive      Extended TE/CL header mutation set
 --chunk-ext       Chunk extension variations on terminal chunks
 --testlab TYPE    Lab validation mode

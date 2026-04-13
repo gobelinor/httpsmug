@@ -13,6 +13,7 @@ import re
 
 BLUE, RED, GREEN, RESET = '\033[94m', '\033[91m', '\033[92m', '\033[0m'
 DEFAULT_METHOD = "POST"
+ALL_METHODS = ["POST", "GET", "OPTIONS", "PUT", "DELETE", "PATCH"]
 DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3"
 
 def make_url(host, path=""):
@@ -215,7 +216,7 @@ def send_and_return_true_if_404(host, request):
             wrapped_socket = prepare_socket(host)
             wrapped_socket.send(request.encode())
             wrapped_socket.close()
-            response_2 = requests.get(make_url(host), timeout=1, verify=False)
+            response_2 = requests.get(make_url(host), timeout=socket_timeout, verify=False)
             if response_2.status_code == 404:
                 return True
         except (requests.exceptions.ReadTimeout, TimeoutError):
@@ -230,6 +231,7 @@ def detect_clte(host, user_agent):
         f"{method} / HTTP/1.1\r\n"
         f"Host: {host}\r\n"
         f"User-Agent: {user_agent}\r\n"
+        f"{get_custom_headers()}"
         "Content-Type: application/x-www-form-urlencoded\r\n"
         "Content-Length: 35\r\n"
         "Transfer-Encoding: chunked\r\n"
@@ -263,6 +265,7 @@ def detect_clte(host, user_agent):
                 f"{method} / HTTP/1.1\r\n"
                 f"Host: {host}\r\n"
                 f"User-Agent: {user_agent}\r\n"
+                f"{get_custom_headers()}"
                 "Content-Type: application/x-www-form-urlencoded\r\n"
                 f"Content-Length: {len(body)}\r\n"
                 "Transfer-Encoding: chunked\r\n"
@@ -283,6 +286,7 @@ def detect_tecl(host, user_agent):
         f"{method} / HTTP/1.1\r\n"
         f"Host: {host}\r\n"
         f"User-Agent: {user_agent}\r\n"
+        f"{get_custom_headers()}"
         "Content-Type: application/x-www-form-urlencoded\r\n"
         "Content-Length: 4\r\n"
         "Transfer-Encoding: chunked\r\n"
@@ -328,6 +332,7 @@ def detect_cl0(host, user_agent, endpoint):
         f"{method} /"+endpoint+" HTTP/1.1\r\n"
         f"Host: {host}\r\n"
         f"User-Agent: {user_agent}\r\n"
+        f"{get_custom_headers()}"
         "Content-Type: application/x-www-form-urlencoded\r\n"
         "Content-Length: 30\r\n"
         "\r\n"
@@ -371,6 +376,7 @@ def _0CL_detection(host, user_agent, endpoint):
             f"{method} /{endpoint} HTTP/1.1\r\n"
             f"Host: {host}\r\n"
             f"User-Agent: {user_agent}\r\n"
+            f"{get_custom_headers()}"
             f"{cl_adjusted}"
             "\r\n"
         )
@@ -437,6 +443,7 @@ def detect_expect(host, user_agent, endpoint):
         f"{method} /{endpoint} HTTP/1.1\r\n"
         f"Host: {host}\r\n"
         f"User-Agent: {user_agent}\r\n"
+        f"{get_custom_headers()}"
         "Content-Type: application/x-www-form-urlencoded\r\n"
         f"Content-Length: {body_len}\r\n"
         "Expect: 100-continue\r\n"
@@ -518,6 +525,7 @@ def detect_te0(host, user_agent, endpoint):
         f"{method} /{endpoint} HTTP/1.1\r\n"
         f"Host: {host}\r\n"
         f"User-Agent: {user_agent}\r\n"
+        f"{get_custom_headers()}"
         "Content-Type: application/x-www-form-urlencoded\r\n"
         "Transfer-Encoding: chunked\r\n"
         "\r\n"
@@ -599,6 +607,27 @@ def extract_response(response):
         response = response.decode("ISO-8859-1")
     return response.split("\r\n")[0]
 
+# Run a detection function with each HTTP method when --all-methods is active
+def run_with_methods(detect_fn, *args):
+    global method
+    if not all_methods:
+        return detect_fn(*args)
+    found = False
+    original_method = method
+    for m in ALL_METHODS:
+        method = m
+        print_and_save_to_file(f"{GREEN}[>]{RESET} Testing with method: {BLUE}{m}{RESET}")
+        if detect_fn(*args):
+            found = True
+    method = original_method
+    return found
+
+# Build custom headers string from --header arguments
+def get_custom_headers():
+    if not custom_headers:
+        return ""
+    return "".join(f"{h}\r\n" for h in custom_headers)
+
 # Print the attack payload with explicit \r\n for copy/paste in burpsuite or similar
 def print_attack_with_n_r(attack):
     print_and_save_to_file(f"{RED}[!]{RESET} Here is the request:","\n"+repr(attack).replace("\\n", "\\n\n").strip("'"))
@@ -627,7 +656,7 @@ def prepare_socket(host):
         context.verify_mode = ssl.CERT_NONE
         s = context.wrap_socket(s, server_hostname=host)
     s.connect((host, target_port))
-    s.settimeout(1)
+    s.settimeout(socket_timeout)
     return s
 
 # print, save to file and notify if needed
@@ -716,17 +745,17 @@ def run_lab(lab_type, host, endpoint, user_agent):
     results = {}
     for test in lab["tests"]:
         if test == "clte":
-            results["CL.TE"] = detect_clte(host, user_agent)
+            results["CL.TE"] = run_with_methods(detect_clte, host, user_agent)
         elif test == "tecl":
-            results["TE.CL"] = detect_tecl(host, user_agent)
+            results["TE.CL"] = run_with_methods(detect_tecl, host, user_agent)
         elif test == "cl0":
-            results["CL.0"] = detect_cl0(host, user_agent, endpoint)
+            results["CL.0"] = run_with_methods(detect_cl0, host, user_agent, endpoint)
         elif test == "0cl":
-            results["0.CL"] = _0CL_detection(host, user_agent, endpoint)
+            results["0.CL"] = run_with_methods(_0CL_detection, host, user_agent, endpoint)
         elif test == "expect":
-            results["Expect"] = detect_expect(host, user_agent, endpoint)
+            results["Expect"] = run_with_methods(detect_expect, host, user_agent, endpoint)
         elif test == "te0":
-            results["TE.0"] = detect_te0(host, user_agent, endpoint)
+            results["TE.0"] = run_with_methods(detect_te0, host, user_agent, endpoint)
     return results
 
 def print_lab_list():
@@ -774,10 +803,13 @@ def parse_args():
     parser.add_argument("-l","--list", help="List txt file of hosts to test")
     parser.add_argument("-A", "--user-agent", default=DEFAULT_UA, help="User-Agent to use")
     parser.add_argument("--method", default=DEFAULT_METHOD, help="HTTP method to use")
+    parser.add_argument("--all-methods", help="Test with all HTTP methods (GET, POST, PUT, DELETE, PATCH, OPTIONS)", action="store_true")
     parser.add_argument("--silent", help="Silent mode (only show findings and status)", action="store_true")
     parser.add_argument("--http", help="Use plain HTTP instead of HTTPS", action="store_true")
     parser.add_argument("--port", type=int, help="Target port (default: 443 for HTTPS, 80 for HTTP)")
     parser.add_argument("--spam", type=int, metavar="N", help="Repeat each test N times (for timing-dependent desyncs)")
+    parser.add_argument("--timeout", type=int, default=5, metavar="N", help="Socket timeout in seconds (default: 5)")
+    parser.add_argument("--header", action="append", metavar="'Name: value'", help="Add custom header to all requests (repeatable)")
     parser.add_argument("--exhaustive", help="Use extended mutation set (more TE/CL header variations)", action="store_true")
     parser.add_argument("--chunk-ext", help="Test chunk extension variations (exotic chunk framing)", action="store_true")
     return parser.parse_args()
@@ -792,15 +824,18 @@ if __name__ == "__main__":
 
     silent = args.silent
     method = args.method.upper()
+    all_methods = args.all_methods
     user_agent = args.user_agent
 
     # Connection mode (globals used by prepare_socket, make_url, etc.)
-    global scheme, target_port, use_tls, spam_count, chunk_ext
+    global scheme, target_port, use_tls, spam_count, chunk_ext, socket_timeout, custom_headers
     scheme = "http" if args.http else "https"
     use_tls = not args.http
     target_port = args.port if args.port else (80 if args.http else 443)
     spam_count = args.spam if args.spam else 1
     chunk_ext = args.chunk_ext
+    socket_timeout = args.timeout
+    custom_headers = args.header if args.header else []
 
     # Mutation set: extend lists if --exhaustive
     if args.exhaustive:
@@ -860,24 +895,24 @@ if __name__ == "__main__":
                 exit(1)
             trace(host, user_agent)
             if args.clte:
-                detect_clte(host, user_agent)
+                run_with_methods(detect_clte, host, user_agent)
             if args.tecl:
-                detect_tecl(host, user_agent)
+                run_with_methods(detect_tecl, host, user_agent)
             if args.CL0:
-                detect_cl0(host, user_agent, endpoint)
+                run_with_methods(detect_cl0, host, user_agent, endpoint)
             if args._0CL:
-                _0CL_detection(host, user_agent, endpoint)
+                run_with_methods(_0CL_detection, host, user_agent, endpoint)
             if args.expect:
-                detect_expect(host, user_agent, endpoint)
+                run_with_methods(detect_expect, host, user_agent, endpoint)
             if args.te0:
-                detect_te0(host, user_agent, endpoint)
+                run_with_methods(detect_te0, host, user_agent, endpoint)
             if args.all:
-                detect_clte(host, user_agent)
-                detect_tecl(host, user_agent)
-                detect_cl0(host, user_agent, endpoint)
-                _0CL_detection(host, user_agent, endpoint)
-                detect_expect(host, user_agent, endpoint)
-                detect_te0(host, user_agent, endpoint)
+                run_with_methods(detect_clte, host, user_agent)
+                run_with_methods(detect_tecl, host, user_agent)
+                run_with_methods(detect_cl0, host, user_agent, endpoint)
+                run_with_methods(_0CL_detection, host, user_agent, endpoint)
+                run_with_methods(detect_expect, host, user_agent, endpoint)
+                run_with_methods(detect_te0, host, user_agent, endpoint)
         except KeyboardInterrupt:
             print_and_save_to_file(f"{GREEN}[+]{RESET} Exiting...")
             exit(1)
@@ -899,24 +934,24 @@ if __name__ == "__main__":
                         continue
                     trace(host, user_agent)
                     if args.clte:
-                        detect_clte(host, user_agent)
+                        run_with_methods(detect_clte, host, user_agent)
                     if args.tecl:
-                        detect_tecl(host, user_agent)
+                        run_with_methods(detect_tecl, host, user_agent)
                     if args.CL0:
-                        detect_cl0(host, user_agent, endpoint)
+                        run_with_methods(detect_cl0, host, user_agent, endpoint)
                     if args._0CL:
-                        _0CL_detection(host, user_agent, endpoint)
+                        run_with_methods(_0CL_detection, host, user_agent, endpoint)
                     if args.expect:
-                        detect_expect(host, user_agent, endpoint)
+                        run_with_methods(detect_expect, host, user_agent, endpoint)
                     if args.te0:
-                        detect_te0(host, user_agent, endpoint)
+                        run_with_methods(detect_te0, host, user_agent, endpoint)
                     if args.all:
-                        detect_clte(host, user_agent)
-                        detect_tecl(host, user_agent)
-                        detect_cl0(host, user_agent, endpoint)
-                        _0CL_detection(host, user_agent, endpoint)
-                        detect_expect(host, user_agent, endpoint)
-                        detect_te0(host, user_agent, endpoint)
+                        run_with_methods(detect_clte, host, user_agent)
+                        run_with_methods(detect_tecl, host, user_agent)
+                        run_with_methods(detect_cl0, host, user_agent, endpoint)
+                        run_with_methods(_0CL_detection, host, user_agent, endpoint)
+                        run_with_methods(detect_expect, host, user_agent, endpoint)
+                        run_with_methods(detect_te0, host, user_agent, endpoint)
             except TimeoutError:
                 print_and_save_to_file(f"{GREEN}[+]{RESET} Timeout: {host}")
                 continue
