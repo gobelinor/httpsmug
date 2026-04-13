@@ -87,7 +87,6 @@ python smuggler2020.py -u target.com --all --exhaustive --chunk-ext
 --http            Use plain HTTP instead of HTTPS
 --port N          Custom port (default: 443 HTTPS, 80 HTTP)
 --spam N          Repeat each test N times per variation
---timeout N       Socket timeout in seconds (default: 5)
 --header 'N: V'   Add custom header to all requests (repeatable)
 --exhaustive      Extended TE/CL header mutation set
 --chunk-ext       Chunk extension variations on terminal chunks

@@ -14,6 +14,8 @@ import re
 BLUE, RED, GREEN, RESET = '\033[94m', '\033[91m', '\033[92m', '\033[0m'
 DEFAULT_METHOD = "POST"
 ALL_METHODS = ["POST", "GET", "OPTIONS", "PUT", "DELETE", "PATCH"]
+RECV_TIMEOUT = 1    # raw socket recv timeout (seconds)
+HTTP_TIMEOUT = 5    # requests.get/health_check timeout (seconds)
 DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3"
 
 def make_url(host, path=""):
@@ -160,7 +162,7 @@ def trace(host, user_agent):
 # Strict: requires 2xx/3xx to proceed. Called once at the beginning.
 def health_check(host):
     try:
-        r = requests.get(make_url(host), timeout=5, verify=False)
+        r = requests.get(make_url(host), timeout=HTTP_TIMEOUT, verify=False)
         if r.status_code in range(200, 400):
             print_and_save_to_file(f"{GREEN}[+]{RESET} Health check: Host is up - {r.status_code}")
             return True
@@ -181,7 +183,7 @@ def sanity_check(host):
     drain_attempts = 5  # send up to 5 requests to purge poisoned backend connections
     for i in range(drain_attempts):
         try:
-            r = requests.get(make_url(host), timeout=2, verify=False)
+            r = requests.get(make_url(host), timeout=HTTP_TIMEOUT, verify=False)
             if r.status_code in range(200, 400):
                 # Host is up, got a normal response (2xx or 3xx redirect)
                 return True
@@ -216,7 +218,7 @@ def send_and_return_true_if_404(host, request):
             wrapped_socket = prepare_socket(host)
             wrapped_socket.send(request.encode())
             wrapped_socket.close()
-            response_2 = requests.get(make_url(host), timeout=socket_timeout, verify=False)
+            response_2 = requests.get(make_url(host), timeout=HTTP_TIMEOUT, verify=False)
             if response_2.status_code == 404:
                 return True
         except (requests.exceptions.ReadTimeout, TimeoutError):
@@ -656,7 +658,7 @@ def prepare_socket(host):
         context.verify_mode = ssl.CERT_NONE
         s = context.wrap_socket(s, server_hostname=host)
     s.connect((host, target_port))
-    s.settimeout(socket_timeout)
+    s.settimeout(RECV_TIMEOUT)
     return s
 
 # print, save to file and notify if needed
@@ -808,7 +810,6 @@ def parse_args():
     parser.add_argument("--http", help="Use plain HTTP instead of HTTPS", action="store_true")
     parser.add_argument("--port", type=int, help="Target port (default: 443 for HTTPS, 80 for HTTP)")
     parser.add_argument("--spam", type=int, metavar="N", help="Repeat each test N times (for timing-dependent desyncs)")
-    parser.add_argument("--timeout", type=int, default=5, metavar="N", help="Socket timeout in seconds (default: 5)")
     parser.add_argument("--header", action="append", metavar="'Name: value'", help="Add custom header to all requests (repeatable)")
     parser.add_argument("--exhaustive", help="Use extended mutation set (more TE/CL header variations)", action="store_true")
     parser.add_argument("--chunk-ext", help="Test chunk extension variations (exotic chunk framing)", action="store_true")
@@ -828,13 +829,12 @@ if __name__ == "__main__":
     user_agent = args.user_agent
 
     # Connection mode (globals used by prepare_socket, make_url, etc.)
-    global scheme, target_port, use_tls, spam_count, chunk_ext, socket_timeout, custom_headers
+    global scheme, target_port, use_tls, spam_count, chunk_ext, custom_headers
     scheme = "http" if args.http else "https"
     use_tls = not args.http
     target_port = args.port if args.port else (80 if args.http else 443)
     spam_count = args.spam if args.spam else 1
     chunk_ext = args.chunk_ext
-    socket_timeout = args.timeout
     custom_headers = args.header if args.header else []
 
     # Mutation set: extend lists if --exhaustive
