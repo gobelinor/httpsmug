@@ -6,6 +6,8 @@ Based on the work of [PortSwigger](https://portswigger.net/web-security/request-
 
 ## Detections
 
+### HTTP/1.1
+
 | Type | Flag | Mechanism |
 |------|------|-----------|
 | CL.TE | `--clte` | Frontend uses Content-Length, backend uses Transfer-Encoding |
@@ -15,13 +17,56 @@ Based on the work of [PortSwigger](https://portswigger.net/web-security/request-
 | Expect | `--expect` | Frontend drops body on `Expect: 100-continue` (CVE-2025-32094) |
 | TE.0 | `--te0` | Frontend processes TE, backend ignores body entirely |
 
-Each detection iterates over multiple header obfuscation variants (TE, CL, or Expect header mutations). By default 11 TE and 9 CL mutations are tested. Use `--exhaustive` for the extended set (37 TE, 21 CL) which adds defparam-style mutations: underscore/space in header name, comma-separated values, quoted values, control characters, accented chars, etc.
+### HTTP/2 (h2 → h1.1 downgrade)
+
+| Type | Flag | Mechanism |
+|------|------|-----------|
+| H2.CL | `--h2cl` | Content-Length: 0 with body in DATA frame |
+| H2.TE | `--h2te` | Transfer-Encoding: chunked passed through downgrade (forbidden by spec) |
+| H2.CRLF | `--h2crlf` | `\r\n` in header value injects TE after downgrade |
+| H2.Split | `--h2split` | `\r\n\r\n` in header value splits request in two after downgrade |
+
+HTTP/2 detections use absorption technique (smuggled request stays open with `X-Ignore: X`, no `\r\n\r\n`). Output includes Burp Repeater instructions.
+
+Each HTTP/1.1 detection iterates over multiple header obfuscation variants (TE, CL, or Expect header mutations). By default 11 TE and 9 CL mutations are tested. Use `--exhaustive` for the extended set (37 TE, 21 CL) which adds defparam-style mutations.
 
 TRACE method is also checked.
 
+## Where to look for HTTP Request Smuggling
+
+Full scans with all flags are slow. Focus on targets and endpoints most likely to be vulnerable.
+
+### Targets worth testing
+- **Sites behind CDNs/reverse proxies** (Cloudflare, Akamai, AWS ALB, Fastly, Netlify) — the h2→h1 downgrade and connection pooling create the desync conditions
+- **Sites with mixed infrastructure** — different proxy and backend technologies (nginx frontend + Apache/IIS/Gunicorn backend)
+- **Legacy or custom proxy setups** — non-standard configurations are more likely to have parsing disagreements
+- **Bug bounty programs** that explicitly include HTTP smuggling in scope
+
+### Endpoints worth testing
+- **Static file endpoints** (`/images/`, `/resources/`, `/favicon.ico`, `.svg`, `.js`) — backends often respond without reading the body (early response) → CL.0, TE.0
+- **Redirect endpoints** (`/resources` → `/resources/`) — server-level redirects often skip body reading
+- **Error-triggering paths** (reserved filenames like `/con` on IIS) — backends respond immediately with errors
+- **Login/logout endpoints** — often have different backend routing
+- **API endpoints** — may use different proxy rules than the main site
+
+### Recommended workflow
+```bash
+# 1. Quick H2 scan (fast, high impact)
+python httpsmug.py -u target.com --all-h2
+
+# 2. CL.TE / TE.CL with default mutations
+python httpsmug.py -u target.com --clte --tecl
+
+# 3. CL.0 on static endpoints (needs --spam for timing)
+python httpsmug.py -u target.com/resources/images/blog.svg --CL0 --spam 30
+
+# 4. Full scan with everything (slow, thorough)
+python httpsmug.py -u target.com --all --exhaustive --chunk-ext --all-methods --spam 10
+```
+
 ## Installation
 ```bash
-pip install requests tqdm
+pip install requests tqdm h2
 ```
 
 ## Usage
@@ -35,6 +80,12 @@ python httpsmug.py -u example.com --all
 python httpsmug.py -u example.com --clte
 python httpsmug.py -u example.com --expect
 python httpsmug.py -u example.com --te0
+
+# HTTP/2 detections
+python httpsmug.py -u example.com --h2cl
+python httpsmug.py -u example.com --h2te
+python httpsmug.py -u example.com --h2crlf
+python httpsmug.py -u example.com --h2split
 
 # With endpoint (required for CL.0 and 0.CL)
 python httpsmug.py -u example.com/resources/images/blog.svg --CL0
@@ -91,7 +142,12 @@ python httpsmug.py -u target.com --all --exhaustive --chunk-ext
 --exhaustive      Extended TE/CL header mutation set
 --chunk-ext       Chunk extension variations on terminal chunks
 --testlab TYPE    Lab validation mode
---all             Run all detections
+--h2cl            Detect H2.CL (HTTP/2 Content-Length smuggling)
+--h2te            Detect H2.TE (HTTP/2 Transfer-Encoding smuggling)
+--h2crlf          Detect H2 CRLF injection
+--h2split         Detect H2 request splitting
+--all-h2          Run all HTTP/2 detections
+--all             Run all detections (HTTP/1.1 + HTTP/2)
 ```
 
 ## Docker test labs
