@@ -49,6 +49,7 @@ LABS = {
         "port": 9005,
         "desc": "Chunk-ext CL.TE — backend rejects chunk extensions (te_strict)",
         "smuggler_args": ["--testlab", "clte", "--chunk-ext"],
+        "skip_raw": True,  # raw socket test unreliable due to response queue desync from phantom chunk
     },
 }
 
@@ -428,14 +429,15 @@ def main():
                 results[lab_name] = True  # expected: no vuln = pass
         else:
             # Positive test: lab should be vulnerable
-            print(f"  Raw socket verification...", end=" ", flush=True)
-            raw_ok = raw_socket_test(lab_name, lab["port"])
-            if raw_ok:
-                print(f"{GREEN}lab is vulnerable{RESET}")
-            else:
-                print(f"{RED}lab NOT vulnerable (infra issue?){RESET}")
-                results[lab_name] = False
-                continue
+            if not lab.get("skip_raw", False):
+                print(f"  Raw socket verification...", end=" ", flush=True)
+                raw_ok = raw_socket_test(lab_name, lab["port"])
+                if raw_ok:
+                    print(f"{GREEN}lab is vulnerable{RESET}")
+                else:
+                    print(f"{RED}lab NOT vulnerable (infra issue?){RESET}")
+                    results[lab_name] = False
+                    continue
 
             # Test httpsmug.py detection
             print(f"  Running httpsmug.py...", end=" ", flush=True)

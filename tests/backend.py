@@ -136,9 +136,9 @@ def handle_connection(client, mode):
                 # Body stays in buf → next iteration reads it as new request
                 pass
 
-            # Respond based on path
+            # Respond based on path — return 404 for any non-root path (like a real server)
             path = extract_path(headers)
-            if "404" in path:
+            if path not in ("/", ""):
                 resp = (
                     b"HTTP/1.1 404 Not Found\r\n"
                     b"Content-Length: 9\r\n"

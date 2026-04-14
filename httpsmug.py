@@ -226,7 +226,8 @@ def baseline_check(host):
         r = requests.get(make_url(host, f"/{not_found_path}"), timeout=HTTP_TIMEOUT, verify=False)
         baseline_status = r.status_code
         if baseline_status == 200:
-            print_and_save_to_file(f"{RED}[!]{RESET} Baseline: server returns 200 for unknown paths — detection may be unreliable")
+            print_and_save_to_file(f"{RED}[!]{RESET} Baseline: server returns 200 for unknown paths — skipping HTTP/1.1 detections (would cause false positives)")
+            print_and_save_to_file(f"{RED}[!]{RESET} HTTP/2 detections still available (use different detection method)")
         else:
             print_and_save_to_file(f"{GREEN}[+]{RESET} Baseline: unknown path returns {baseline_status} (using /{not_found_path})")
     except Exception:
@@ -236,6 +237,8 @@ def baseline_check(host):
 # Send the request and return True if follow-up GET returns the baseline "not found" status.
 # Repeats spam_count times per call for timing-dependent desyncs.
 def send_and_return_true_if_404(host, request):
+    if baseline_status == 200:
+        return False  # can't distinguish smuggling from normal response
     for _ in range(spam_count):
         try:
             wrapped_socket = prepare_socket(host)
@@ -385,6 +388,9 @@ def detect_cl0(host, user_agent, endpoint):
 # Detect 0CL vulnerabilities
 def _0CL_detection(host, user_agent, endpoint):
     print_and_save_to_file(f"{GREEN}[+]{RESET} Detection of 0CL")
+    if baseline_status == 200:
+        print_and_save_to_file(f"{GREEN}[+]{RESET} Skipping — baseline is 200 (false positives)")
+        return False
     second_request = (
             "GET / HTTP/1.1\r\n"
             f"X: yGET /{not_found_path} HTTP/1.1\r\n"
@@ -462,6 +468,9 @@ def _0CL_detection(host, user_agent, endpoint):
 # Frontend "forgets" body after non-100 response → body becomes new request
 def detect_expect(host, user_agent, endpoint):
     print_and_save_to_file(f"{GREEN}[+]{RESET} Detection of Expect-based desync")
+    if baseline_status == 200:
+        print_and_save_to_file(f"{GREEN}[+]{RESET} Skipping — baseline is 200 (false positives)")
+        return False
     found = False
 
     smuggled_body = (
@@ -671,6 +680,8 @@ def h2_send_and_check_404(host, h2_headers, body):
     absorbs the beginning of stream 3's request → 404.
     Uses raw frames to bypass h2 library's header filtering (allows transfer-encoding).
     Repeats spam_count times for timing-dependent desyncs."""
+    if baseline_status == 200:
+        return False  # can't distinguish smuggling from normal response
     bs = str(baseline_status)
     follow_up_headers = [
         (":method", "GET"),

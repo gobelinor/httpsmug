@@ -25,6 +25,7 @@ Based on the work of [PortSwigger](https://portswigger.net/web-security/request-
 | H2.TE | `--h2te` | Transfer-Encoding: chunked passed through downgrade (forbidden by spec) |
 | H2.CRLF | `--h2crlf` | `\r\n` in header value injects TE after downgrade |
 | H2.Split | `--h2split` | `\r\n\r\n` in header value splits request in two after downgrade |
+| H2.Tunnel | `--h2tunnel` | CRLF in header names, works without connection pooling |
 
 HTTP/2 detections use absorption technique (smuggled request stays open with `X-Ignore: X`, no `\r\n\r\n`). Output includes Burp Repeater instructions.
 
@@ -86,6 +87,7 @@ python httpsmug.py -u example.com --h2cl
 python httpsmug.py -u example.com --h2te
 python httpsmug.py -u example.com --h2crlf
 python httpsmug.py -u example.com --h2split
+python httpsmug.py -u example.com --h2tunnel
 
 # With endpoint (required for CL.0 and 0.CL)
 python httpsmug.py -u example.com/resources/images/blog.svg --CL0
@@ -146,6 +148,7 @@ python httpsmug.py -u target.com --all --exhaustive --chunk-ext
 --h2te            Detect H2.TE (HTTP/2 Transfer-Encoding smuggling)
 --h2crlf          Detect H2 CRLF injection
 --h2split         Detect H2 request splitting
+--h2tunnel        Detect H2 request tunnelling (CRLF in header names)
 --all-h2          Run all HTTP/2 detections
 --all             Run all detections (HTTP/1.1 + HTTP/2)
 ```
